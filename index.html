@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NutraAi — Smart Corporate Lunch &amp; Nutrition Planner</title>
+  <!-- Load Tailwind CSS and Inter Font -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+
+    /* Two-tone striped preview fill for Lunch Tray items */
+    .tray-striped {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.38) 0px,
+        rgba(255, 255, 255, 0.38) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+      opacity: 0.72;
+    }
+
+    .dot-striped {
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(16, 185, 129, 0.6),
+        rgba(16, 185, 129, 0.6) 3px,
+        rgba(16, 185, 129, 0.18) 3px,
+        rgba(16, 185, 129, 0.18) 6px
+      );
+      border: 1px solid rgba(16, 185, 129, 0.55);
+    }
+
+    /* Smooth modal & toast animations */
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-modal {
+      animation: modalIn 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-toast {
+      animation: toastIn 200ms ease-out;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- ========================================================================
+       Sticky Top Navigation Bar
+       ======================================================================== -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-[1320px] mx-auto px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-2.5" aria-label="NutraAi Home">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#059669] to-[#0D9488] flex items-center justify-center text-white shadow-sm shrink-0" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+            <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="font-extrabold text-lg tracking-tight text-slate-900">Nutra<span class="text-[#059669]">Ai</span></div>
+          <div class="text-[11px] font-medium text-slate-500 hidden sm:block">Canary Wharf &amp; City · UK Lunch Planner</div>
+        </div>
+      </div>
+
+      <!-- Top Actions -->
+      <div class="flex items-center gap-2">
+        <button type="button" id="openQuickLogBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 font-semibold text-xs sm:text-sm transition">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+          <span>Quick Log</span>
+        </button>
+        <button type="button" id="openGoalsBtn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-xs sm:text-sm transition">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+          <span>Edit Goals</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       Main Application Shell (Mobile 1-Col -> Desktop 2-Col)
+       ======================================================================== -->
+  <div class="max-w-[1320px] mx-auto px-4 lg:px-6 pt-4 pb-28 lg:py-6 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 lg:gap-6 items-start">
+    <main class="min-w-0 space-y-4">
+
+      <!-- 1. Daily Nutrition Dashboard -->
+      <section class="bg-white border border-slate-200 rounded-2xl shadow-xs p-4 sm:p-5" aria-label="Daily Nutrition Targets">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Today's Remaining Nutrition</h1>
+            <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-3">
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#10B981] inline-block"></span> Logged today</span>
+              <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm dot-striped inline-block"></span> In Lunch Tray preview</span>
+            </div>
+          </div>
+          <div id="daySummaryPill" class="tabular-nums text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full"></div>
+        </div>
+
+        <!-- Primary 4 Macros Grid -->
+        <div id="primaryMacroGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+        <!-- Detailed Metrics Toggle Row -->
+        <div class="mt-3.5 pt-3 border-t border-dashed border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <button type="button" id="toggleDetailedBtn" aria-expanded="false" aria-controls="detailedMetricsPanel" class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-[#059669] transition">
+            <svg id="detailedChevron" class="transition-transform duration-200" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+            <span>Detailed Metrics (Fiber, Sugar, Sodium)</span>
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="mobileLogBtn" class="lg:hidden px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">
+              Today's Log (<span id="loggedCountInline" class="tabular-nums">0</span>)
+            </button>
+            <button type="button" id="resetDayBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#DC2626] hover:bg-red-50 transition">
+              Reset Day
+            </button>
+          </div>
+        </div>
+
+        <!-- Expandable Detailed Metrics Panel -->
+        <div id="detailedMetricsPanel" class="hidden mt-3 grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+      </section>
+
+      <!-- 2. Pre-Lunch Quick Log Strip -->
+      <section class="bg-gradient-to-r from-white to-teal-50/70 border border-slate-200 rounded-2xl p-3.5 sm:px-4 flex flex-wrap items-center justify-between gap-3" aria-label="Quick Breakfast and Snack Presets">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-800">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0D9488" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" x2="6" y1="2" y2="4"/><line x1="10" x2="10" y1="2" y2="4"/><line x1="14" x2="14" y1="2" y2="4"/></svg>
+            Had breakfast? Tap to subtract:
+          </span>
+          <div id="quickPresetBar" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <button type="button" id="manualEntryTrigger" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+          + Manual Entry
+        </button>
+      </section>
+
+      <!-- 3. Browsing Mode Tabs, Search & Filters -->
+      <section class="space-y-3" aria-label="Browse and Filter Lunch Options">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200" role="tablist" aria-label="Browsing Mode">
+            <button type="button" role="tab" id="tabSmartMatch" aria-selected="true" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-[#059669] shadow-xs transition">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              Smart Match
+            </button>
+            <button type="button" role="tab" id="tabNearbyShops" aria-selected="false" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              Nearby Shops (8)
+            </button>
+          </div>
+
+          <button type="button" id="resetFiltersTopBtn" class="hidden px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+            Reset Filters
+          </button>
+        </div>
+
+        <!-- Search & Sort Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2.5">
+          <div class="relative flex items-center">
+            <svg class="absolute left-3 text-slate-400 pointer-events-none" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input type="text" id="searchInput" placeholder="Search meals, ingredients, or nearby shops..." aria-label="Search meals or shops" class="w-full pl-9 pr-9 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:border-[#059669] focus:ring-2 focus:ring-emerald-500/15 transition" />
+            <button type="button" id="clearSearchBtn" aria-label="Clear search" class="hidden absolute right-2 w-6 h-6 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 items-center justify-center text-base">&times;</button>
+          </div>
+
+          <select id="sortSelect" aria-label="Sort meals" class="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#059669]">
+            <option value="match">Sort: Best Nutrition Match</option>
+            <option value="walk">Sort: Closest Walk</option>
+            <option value="price">Sort: Lowest Price (£)</option>
+            <option value="protein">Sort: Highest Protein</option>
+          </select>
+        </div>
+
+        <!-- Filter Pills Card -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Practical</span>
+            <select id="filterWalk" aria-label="Max Walking Time" class="px-2.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#059669]">
+              <option value="any">Walk: Any</option>
+              <option value="5">Walk: ≤5 min</option>
+              <option value="10">Walk: ≤10 min</option>
+            </select>
+            <select id="filterBudget" aria-label="Max Budget" class="px-2.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#059669]">
+              <option value="any">Budget: Any</option>
+              <option value="6">Budget: ≤£6</option>
+              <option value="10">Budget: ≤£10</option>
+              <option value="14">Budget: ≤£14</option>
+            </select>
+            <select id="filterFormat" aria-label="Format" class="px-2.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#059669]">
+              <option value="All">Format: All</option>
+              <option value="Grab-and-Go">Grab-and-Go</option>
+              <option value="Dine-In">Dine-In</option>
+            </select>
+            <button type="button" id="filterFavOnly" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              Favorites Only
+            </button>
+          </div>
+
+          <div id="dietFilterRow" class="flex flex-wrap items-center gap-1.5"></div>
+          <div id="nutriFilterRow" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+
+        <!-- Results Counter -->
+        <div class="flex items-center justify-between text-xs font-medium text-slate-500 px-0.5">
+          <span id="resultsCountText">Loading meals...</span>
+          <span id="activeFilterSummary" class="font-semibold text-[#059669]"></span>
+        </div>
+      </section>
+
+      <!-- 4. Dynamic Content Area (Smart Match OR Nearby Shops) -->
+      <section id="contentArea" aria-live="polite"></section>
+    </main>
+
+    <!-- ======================================================================
+         Desktop Sticky Right Sidebar (Lunch Tray & Today's Log)
+         ====================================================================== -->
+    <aside class="hidden lg:flex flex-col sticky top-20 max-h-[calc(100vh-96px)]" aria-label="Lunch Tray and Today's Log">
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col overflow-hidden">
+        <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50" role="tablist">
+          <button type="button" role="tab" id="sideTabTray" aria-selected="true" class="py-3 px-2 text-xs font-bold border-b-2 border-[#059669] bg-white text-[#059669] inline-flex items-center justify-center gap-1.5 transition">
+            Lunch Tray <span id="sideTrayCount" class="tabular-nums px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px]">0</span>
+          </button>
+          <button type="button" role="tab" id="sideTabLog" aria-selected="false" class="py-3 px-2 text-xs font-bold border-b-2 border-transparent text-slate-500 hover:text-slate-800 inline-flex items-center justify-center gap-1.5 transition">
+            Today's Log <span id="sideLogCount" class="tabular-nums px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px]">0</span>
+          </button>
+        </div>
+        <div id="desktopSidebarBody" class="p-4 overflow-y-auto max-h-[calc(100vh-200px)]"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ========================================================================
+       Mobile Sticky Bottom Lunch Tray Bar
+       ======================================================================== -->
+  <div id="mobileTrayBar" role="region" aria-label="Lunch Tray Summary" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900 text-white px-4 py-3 shadow-lg flex items-center justify-between gap-3">
+    <div id="openMobileTrayBtn" class="flex flex-col cursor-pointer">
+      <div class="font-extrabold text-sm flex items-center gap-2">
+        <span>Lunch Tray (<span id="mobTrayCount" class="tabular-nums">0</span>)</span>
+        <span id="mobTrayPrice" class="tabular-nums text-emerald-400">£0.00</span>
+      </div>
+      <div id="mobTrayMacros" class="text-xs text-slate-300 tabular-nums">Tap to view tray or logged meals</div>
+    </div>
+    <button type="button" id="mobOpenSheetBtn" class="px-3.5 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white font-bold text-xs shrink-0 transition">
+      View Tray
+    </button>
+  </div>
+
+  <!-- ========================================================================
+       Modals: Edit Goals, Quick Log, Mobile Tray Sheet, Confirm Reset
+       ======================================================================== -->
+  <!-- Edit Goals Modal -->
+  <div id="goalsModal" role="dialog" aria-modal="true" aria-labelledby="goalsModalTitle" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-4">
+    <div class="animate-modal bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="goalsModalTitle" class="text-base font-extrabold text-slate-900">Daily Nutrition Goals</h2>
+        <button type="button" data-close-modal="goalsModal" aria-label="Close modal" class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-500 text-lg">&times;</button>
+      </div>
+      <div class="p-5">
+        <p class="text-xs text-slate-600 mb-2.5">Choose a quick preset or customise your daily targets:</p>
+        <div class="grid grid-cols-3 gap-2 mb-4">
+          <button type="button" data-goal-preset="balanced" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-[#059669] hover:bg-emerald-50 text-left transition">
+            <strong class="block text-xs text-slate-900">Balanced</strong>
+            <span class="block text-[11px] text-slate-500 tabular-nums mt-0.5">2,000 kcal · 120g P</span>
+          </button>
+          <button type="button" data-goal-preset="highProtein" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-[#059669] hover:bg-emerald-50 text-left transition">
+            <strong class="block text-xs text-slate-900">High-Protein</strong>
+            <span class="block text-[11px] text-slate-500 tabular-nums mt-0.5">2,200 kcal · 165g P</span>
+          </button>
+          <button type="button" data-goal-preset="lightCut" class="p-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-[#059669] hover:bg-emerald-50 text-left transition">
+            <strong class="block text-xs text-slate-900">Light Cut</strong>
+            <span class="block text-[11px] text-slate-500 tabular-nums mt-0.5">1,700 kcal · 135g P</span>
+          </button>
+        </div>
+
+        <form id="goalsForm" class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="goalCalories" class="block text-xs font-bold text-slate-600 mb-1">Calories (kcal)</label>
+            <input type="number" id="goalCalories" min="800" max="5000" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="goalProtein" class="block text-xs font-bold text-slate-600 mb-1">Protein (g)</label>
+            <input type="number" id="goalProtein" min="30" max="350" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="goalCarbs" class="block text-xs font-bold text-slate-600 mb-1">Carbs (g)</label>
+            <input type="number" id="goalCarbs" min="20" max="500" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="goalFat" class="block text-xs font-bold text-slate-600 mb-1">Fat (g)</label>
+            <input type="number" id="goalFat" min="15" max="200" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="goalFiber" class="block text-xs font-bold text-slate-600 mb-1">Fiber Target (g)</label>
+            <input type="number" id="goalFiber" min="10" max="80" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="goalSugar" class="block text-xs font-bold text-slate-600 mb-1">Sugar Limit (g)</label>
+            <input type="number" id="goalSugar" min="10" max="150" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div class="col-span-2">
+            <label for="goalSodium" class="block text-xs font-bold text-slate-600 mb-1">Sodium Limit (mg)</label>
+            <input type="number" id="goalSodium" min="500" max="4000" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+        </form>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button type="button" data-close-modal="goalsModal" class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700">Cancel</button>
+        <button type="submit" form="goalsForm" class="px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold">Save Goals</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Log & Manual Entry Modal -->
+  <div id="quickLogModal" role="dialog" aria-modal="true" aria-labelledby="quickLogModalTitle" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-4">
+    <div class="animate-modal bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="quickLogModalTitle" class="text-base font-extrabold text-slate-900">Pre-Lunch Quick Log</h2>
+        <button type="button" data-close-modal="quickLogModal" aria-label="Close modal" class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-500 text-lg">&times;</button>
+      </div>
+      <div class="p-5">
+        <p class="text-xs text-slate-600 mb-2.5">Tap a UK corporate breakfast or snack to log instantly:</p>
+        <div id="modalPresetList" class="space-y-2 mb-5"></div>
+
+        <hr class="border-slate-200 my-4" />
+        <h3 class="text-sm font-extrabold text-slate-900 mb-3">Manual Entry</h3>
+        <form id="manualLogForm" class="grid grid-cols-2 gap-3">
+          <div class="col-span-2">
+            <label for="manName" class="block text-xs font-bold text-slate-600 mb-1">Meal or Snack Name</label>
+            <input type="text" id="manName" placeholder="e.g., Pret Oatmeal & Banana" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="manCal" class="block text-xs font-bold text-slate-600 mb-1">Calories (kcal) *</label>
+            <input type="number" id="manCal" min="0" max="3000" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="manPro" class="block text-xs font-bold text-slate-600 mb-1">Protein (g) *</label>
+            <input type="number" id="manPro" min="0" max="200" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="manCarb" class="block text-xs font-bold text-slate-600 mb-1">Carbs (g) *</label>
+            <input type="number" id="manCarb" min="0" max="300" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="manFat" class="block text-xs font-bold text-slate-600 mb-1">Fat (g) *</label>
+            <input type="number" id="manFat" min="0" max="150" required class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="manFib" class="block text-xs font-bold text-slate-600 mb-1">Fiber (g) <span class="font-normal text-slate-400">(opt.)</span></label>
+            <input type="number" id="manFib" min="0" max="60" placeholder="0" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div>
+            <label for="manSug" class="block text-xs font-bold text-slate-600 mb-1">Sugar (g) <span class="font-normal text-slate-400">(opt.)</span></label>
+            <input type="number" id="manSug" min="0" max="150" placeholder="0" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+          <div class="col-span-2">
+            <label for="manSod" class="block text-xs font-bold text-slate-600 mb-1">Sodium (mg) <span class="font-normal text-slate-400">(opt.)</span></label>
+            <input type="number" id="manSod" min="0" max="3000" placeholder="0" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm tabular-nums focus:outline-none focus:border-[#059669]" />
+          </div>
+        </form>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button type="button" data-close-modal="quickLogModal" class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700">Close</button>
+        <button type="submit" form="manualLogForm" class="px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold">Add to Today's Log</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Tray & Log Sheet Modal -->
+  <div id="traySheetModal" role="dialog" aria-modal="true" aria-labelledby="traySheetTitle" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-4">
+    <div class="animate-modal bg-white w-full max-w-lg max-h-[88vh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 shadow-2xl">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 id="traySheetTitle" class="text-base font-extrabold text-slate-900">Lunch Tray &amp; Today's Log</h2>
+        <button type="button" data-close-modal="traySheetModal" aria-label="Close modal" class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-500 text-lg">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50" role="tablist">
+        <button type="button" role="tab" id="sheetTabTray" class="py-3 px-2 text-xs font-bold border-b-2 border-[#059669] bg-white text-[#059669] inline-flex items-center justify-center gap-1.5">
+          Lunch Tray <span id="sheetTrayCount" class="tabular-nums px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px]">0</span>
+        </button>
+        <button type="button" role="tab" id="sheetTabLog" class="py-3 px-2 text-xs font-bold border-b-2 border-transparent text-slate-500 inline-flex items-center justify-center gap-1.5">
+          Today's Log <span id="sheetLogCount" class="tabular-nums px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px]">0</span>
+        </button>
+      </div>
+      <div id="mobileSheetBody" class="p-4 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- Custom Reset Day Confirmation Modal (replaces native confirm) -->
+  <div id="resetConfirmModal" role="dialog" aria-modal="true" aria-labelledby="resetConfirmTitle" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-4">
+    <div class="animate-modal bg-white w-full max-w-sm rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="p-5">
+        <h2 id="resetConfirmTitle" class="text-base font-extrabold text-slate-900">Reset Today's Log?</h2>
+        <p class="text-sm text-slate-600 mt-1.5">This will clear all logged meals and empty your current Lunch Tray. Your daily goals and favorites will remain saved.</p>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button type="button" data-close-modal="resetConfirmModal" class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700">Cancel</button>
+        <button type="button" id="confirmResetDayBtn" class="px-4 py-2 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold">Yes, Reset Day</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" aria-live="polite" aria-atomic="true" class="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ========================================================================
+         1. Curated UK Corporate Dataset (8 Shops, 36 Realistic Items)
+         ======================================================================== */
+      const STORAGE_KEY = 'nutraai_state_v1';
+
+      const GOAL_PRESETS = {
+        balanced: { calories: 2000, protein: 120, carbs: 220, fat: 65, fiber: 30, sugar: 45, sodium: 2300 },
+        highProtein: { calories: 2200, protein: 165, carbs: 200, fat: 70, fiber: 32, sugar: 45, sodium: 2400 },
+        lightCut: { calories: 1700, protein: 135, carbs: 150, fat: 55, fiber: 28, sugar: 35, sodium: 2000 }
+      };
+
+      const BREAKFAST_PRESETS = [
+        { id: 'bp1', name: 'Flat White & Croissant', calories: 410, protein: 11, carbs: 44, fat: 21, fiber: 2, sugar: 12, sodium: 310 },
+        { id: 'bp2', name: 'Protein Porridge Pot', calories: 320, protein: 22, carbs: 42, fat: 6, fiber: 6, sugar: 9, sodium: 220 },
+        { id: 'bp3', name: 'Avocado & Poached Eggs on Sourdough', calories: 460, protein: 20, carbs: 34, fat: 27, fiber: 8, sugar: 3, sodium: 540 },
+        { id: 'bp4', name: 'Greek Yoghurt & Berries', calories: 290, protein: 18, carbs: 35, fat: 8, fiber: 4, sugar: 16, sodium: 95 },
+        { id: 'bp5', name: 'Whey Protein Shake', calories: 140, protein: 28, carbs: 3, fat: 2, fiber: 1, sugar: 2, sodium: 160 }
+      ];
+
+      const SHOPS = [
+        { id: 'greenbowl', name: 'GreenBowl Salad Bar', cuisine: 'Custom Salads & Warm Grain Bowls', walkMins: 3, format: 'Both', priceTier: '££', address: '14 Cabot Square' },
+        { id: 'pacificpoke', name: 'Pacific Poke Co.', cuisine: 'Hawaiian Poke & Sashimi Bowls', walkMins: 5, format: 'Both', priceTier: '££', address: '28 Bishopsgate Arcade' },
+        { id: 'irongrill', name: 'IronGrill Protein Kitchen', cuisine: 'Chargrilled Meats & High-Protein Plates', walkMins: 6, format: 'Both', priceTier: '££', address: '9 Lombard Court' },
+        { id: 'metroexpress', name: 'Metro Express Meal Deal', cuisine: 'Supermarket Grab-and-Go Counter', walkMins: 2, format: 'Grab-and-Go', priceTier: '£', address: '1 Bank Station Concourse' },
+        { id: 'kanso', name: 'Kanso Bento & Sushi', cuisine: 'Japanese Bento, Sushi & Miso', walkMins: 7, format: 'Both', priceTier: '££', address: '42 Moorgate Walk' },
+        { id: 'artisanwrap', name: 'Artisan Wrap & Soup Deli', cuisine: 'Fresh Wraps, Broths & Deli Pots', walkMins: 4, format: 'Grab-and-Go', priceTier: '£', address: '18 Threadneedle Lane' },
+        { id: 'beangrain', name: 'Bean & Grain Café', cuisine: 'Specialty Coffee, Toasties & Wholefood Pots', walkMins: 2, format: 'Both', priceTier: '£', address: '5 Exchange Plaza' },
+        { id: 'levante', name: 'Levante Mezze Counter', cuisine: 'Eastern Mediterranean & Halal Grills', walkMins: 8, format: 'Both', priceTier: '££', address: '31 Leadenhall Market' }
+      ];
+
+      const MENU_ITEMS = [
+        // 1. GreenBowl Salad Bar
+        { id: 'm1', shopId: 'greenbowl', name: 'Chargrilled Chicken & Quinoa Power Bowl', category: 'Main', priceGbp: 9.85, calories: 540, protein: 46, carbs: 44, fat: 18, fiber: 9, sugar: 6, sodium: 610, dietaryTags: ['Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Herb-marinated chicken breast, tri-colour quinoa, baby spinach, roasted peppers, and lemon tahini dressing.' },
+        { id: 'm2', shopId: 'greenbowl', name: 'Smoked Tofu & Edamame Crunch Salad', category: 'Main', priceGbp: 9.25, calories: 470, protein: 28, carbs: 38, fat: 21, fiber: 11, sugar: 7, sodium: 580, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free'], format: 'Grab-and-Go', description: 'Organic smoked tofu, shelled edamame, shredded kale, pickled red cabbage, toasted seeds, and sesame ginger drizzle.' },
+        { id: 'm3', shopId: 'greenbowl', name: 'Harissa Salmon & Warm Lentil Greens', category: 'Main', priceGbp: 11.45, calories: 590, protein: 39, carbs: 36, fat: 30, fiber: 10, sugar: 5, sodium: 640, dietaryTags: ['Gluten-Free', 'Dairy-Free'], format: 'Dine-In', description: 'Flaked roasted Scottish salmon over puy lentils, tenderstem broccoli, rocket, and mild harissa dressing.' },
+        { id: 'm4', shopId: 'greenbowl', name: 'Roasted Chickpea & Sea Salt Pot', category: 'Side', priceGbp: 2.60, calories: 165, protein: 9, carbs: 21, fat: 4, fiber: 6, sugar: 2, sodium: 240, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Crunchy oven-roasted chickpeas tossed in smoked paprika and Cornish sea salt.' },
+        { id: 'm5', shopId: 'greenbowl', name: 'Cold-Pressed Kale, Apple & Ginger Shot', category: 'Drink', priceGbp: 3.40, calories: 95, protein: 2, carbs: 21, fat: 0, fiber: 2, sugar: 16, sodium: 35, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: '250ml raw cold-pressed green juice with crisp English apple, cucumber, kale, and fresh root ginger.' },
+
+        // 2. Pacific Poke Co.
+        { id: 'm6', shopId: 'pacificpoke', name: 'Classic Ahi Tuna & Brown Rice Poke', category: 'Main', priceGbp: 11.50, calories: 580, protein: 42, carbs: 64, fat: 15, fiber: 7, sugar: 8, sodium: 890, dietaryTags: ['Dairy-Free'], format: 'Grab-and-Go', description: 'Sashimi-grade yellowfin tuna, nutty brown rice, edamame, avocado, cucumber, and light ponzu shoyu.' },
+        { id: 'm7', shopId: 'pacificpoke', name: 'Spicy Salmon & Cauliflower Rice Bowl', category: 'Main', priceGbp: 11.95, calories: 510, protein: 38, carbs: 22, fat: 29, fiber: 8, sugar: 5, sodium: 780, dietaryTags: ['Gluten-Free', 'Dairy-Free'], format: 'Dine-In', description: 'Fresh Atlantic salmon, steamed cauliflower rice, wakame seaweed, mango salsa, and chilli sesame oil.' },
+        { id: 'm8', shopId: 'pacificpoke', name: 'Miso Glazed Tofu & Soba Noodle Poke', category: 'Main', priceGbp: 10.20, calories: 520, protein: 24, carbs: 66, fat: 16, fiber: 9, sugar: 9, sodium: 820, dietaryTags: ['Vegan', 'Vegetarian', 'Dairy-Free'], format: 'Grab-and-Go', description: 'Baked miso tofu over buckwheat soba noodles, pickled ginger, radish, and crispy shallots.' },
+        { id: 'm9', shopId: 'pacificpoke', name: 'Steamed Edamame with Chilli Salt', category: 'Side', priceGbp: 3.25, calories: 150, protein: 14, carbs: 11, fat: 6, fiber: 5, sugar: 2, sodium: 310, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Warm edamame pods dusted with togarashi chilli and flaky sea salt.' },
+        { id: 'm10', shopId: 'pacificpoke', name: 'Sparkling Yuzu & Green Tea Can', category: 'Drink', priceGbp: 2.50, calories: 25, protein: 0, carbs: 6, fat: 0, fiber: 0, sugar: 5, sodium: 15, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Lightly carbonated brewed sencha green tea infused with Japanese yuzu citrus.' },
+
+        // 3. IronGrill Protein Kitchen
+        { id: 'm11', shopId: 'irongrill', name: 'Double Peri-Peri Chicken & Sweet Potato Box', category: 'Main', priceGbp: 11.20, calories: 630, protein: 62, carbs: 52, fat: 17, fiber: 8, sugar: 9, sodium: 790, dietaryTags: ['Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: '220g flame-grilled chicken breast, roasted sweet potato wedges, charred Tenderstem broccoli, and herb salsa.' },
+        { id: 'm12', shopId: 'irongrill', name: 'Lean Sirloin Steak & Chimichurri Greens', category: 'Main', priceGbp: 13.40, calories: 560, protein: 51, carbs: 18, fat: 31, fiber: 6, sugar: 3, sodium: 670, dietaryTags: ['Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Dine-In', description: 'Sliced grass-fed sirloin steak over garlic green beans, baby spinach, cherry tomatoes, and fresh chimichurri.' },
+        { id: 'm13', shopId: 'irongrill', name: 'Turkey Kofta & Wholegrain Rice Plate', category: 'Main', priceGbp: 10.60, calories: 575, protein: 48, carbs: 54, fat: 16, fiber: 7, sugar: 5, sodium: 720, dietaryTags: ['Gluten-Free', 'Halal'], format: 'Dine-In', description: 'Spiced lean turkey meatballs with wholegrain basmati, cucumber tzatziki, and crisp slaw.' },
+        { id: 'm14', shopId: 'irongrill', name: 'Two Soft-Boiled Free-Range Eggs & Spinach', category: 'Side', priceGbp: 2.75, calories: 160, protein: 14, carbs: 2, fat: 11, fiber: 1, sugar: 1, sodium: 180, dietaryTags: ['Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Two British Lion free-range eggs on fresh baby spinach with cracked black pepper.' },
+        { id: 'm15', shopId: 'irongrill', name: 'Iced Vanilla High-Protein Latte', category: 'Drink', priceGbp: 3.60, calories: 175, protein: 24, carbs: 12, fat: 3, fiber: 0, sugar: 9, sodium: 140, dietaryTags: ['Vegetarian', 'Gluten-Free', 'Halal'], format: 'Grab-and-Go', description: 'Double espresso shaken over ice with skimmed protein milk and sugar-free vanilla.' },
+
+        // 4. Metro Express Meal Deal
+        { id: 'm16', shopId: 'metroexpress', name: 'Chicken, Bacon & Avocado Wholemeal Sandwich', category: 'Main', priceGbp: 3.75, calories: 470, protein: 31, carbs: 46, fat: 17, fiber: 6, sugar: 5, sodium: 860, dietaryTags: [], format: 'Grab-and-Go', description: 'Roast British chicken, beechwood smoked bacon, and smashed avocado on malted wholemeal bread.' },
+        { id: 'm17', shopId: 'metroexpress', name: 'Falafel, Houmous & Roasted Veg Flatbread', category: 'Main', priceGbp: 3.50, calories: 440, protein: 16, carbs: 58, fat: 15, fiber: 9, sugar: 7, sodium: 740, dietaryTags: ['Vegan', 'Vegetarian', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Spiced chickpea falafel, red pepper houmous, and spinach rolled in a wholegrain flatbread.' },
+        { id: 'm18', shopId: 'metroexpress', name: 'High-Protein Skyr & Berry Pot', category: 'Side', priceGbp: 1.95, calories: 145, protein: 16, carbs: 17, fat: 1, fiber: 2, sugar: 13, sodium: 85, dietaryTags: ['Vegetarian', 'Gluten-Free', 'Halal'], format: 'Grab-and-Go', description: 'Fat-free Icelandic-style Skyr yoghurt layered with blueberry and raspberry compote.' },
+        { id: 'm19', shopId: 'metroexpress', name: 'Sliced Apple & Almond Butter Dipper', category: 'Side', priceGbp: 1.80, calories: 185, protein: 5, carbs: 20, fat: 10, fiber: 5, sugar: 13, sodium: 20, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Crisp Pink Lady apple slices paired with a single-serve roasted almond butter pot.' },
+        { id: 'm20', shopId: 'metroexpress', name: 'Still Coconut Water 330ml', category: 'Drink', priceGbp: 1.85, calories: 65, protein: 1, carbs: 15, fat: 0, fiber: 0, sugar: 13, sodium: 70, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: '100% pure young green coconut water—naturally rich in electrolytes.' },
+
+        // 5. Kanso Bento & Sushi
+        { id: 'm21', shopId: 'kanso', name: 'Teriyaki Chicken & Brown Rice Bento', category: 'Main', priceGbp: 10.40, calories: 595, protein: 41, carbs: 72, fat: 14, fiber: 6, sugar: 14, sodium: 920, dietaryTags: ['Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Glazed chicken thigh, steamed brown rice, sesame greens, and pickled daikon.' },
+        { id: 'm22', shopId: 'kanso', name: 'Salmon & Avocado Sushi Selection (10pc)', category: 'Main', priceGbp: 9.95, calories: 485, protein: 27, carbs: 61, fat: 14, fiber: 5, sugar: 9, sodium: 840, dietaryTags: ['Dairy-Free'], format: 'Grab-and-Go', description: 'Fresh salmon nigiri, salmon avocado uramaki, and cucumber maki with wasabi and ginger.' },
+        { id: 'm23', shopId: 'kanso', name: 'Tofu & Wakame Miso Soup Cup', category: 'Side', priceGbp: 3.10, calories: 85, protein: 7, carbs: 8, fat: 3, fiber: 2, sugar: 2, sodium: 690, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Dine-In', description: 'Steaming white miso broth with silken tofu cubes, wakame seaweed, and spring onions.' },
+        { id: 'm24', shopId: 'kanso', name: 'Unsweetened Cold-Brew Matcha', category: 'Drink', priceGbp: 3.20, calories: 15, protein: 1, carbs: 2, fat: 0, fiber: 0, sugar: 0, sodium: 10, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Ceremonial-grade Uji matcha whisked cold with filtered spring water.' },
+
+        // 6. Artisan Wrap & Soup Deli
+        { id: 'm25', shopId: 'artisanwrap', name: 'Cajun Chicken & Black Bean Protein Wrap', category: 'Main', priceGbp: 6.95, calories: 525, protein: 40, carbs: 51, fat: 16, fiber: 10, sugar: 5, sodium: 780, dietaryTags: ['Halal'], format: 'Grab-and-Go', description: 'Spiced pulled chicken, smoky black beans, crisp romaine, and light Greek yoghurt lime slaw in a seeded wrap.' },
+        { id: 'm26', shopId: 'artisanwrap', name: 'Red Lentil, Sweet Potato & Coconut Soup', category: 'Main', priceGbp: 5.80, calories: 380, protein: 17, carbs: 56, fat: 9, fiber: 12, sugar: 8, sodium: 640, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Hearty slow-simmered red lentil and sweet potato pot finished with toasted coriander.' },
+        { id: 'm27', shopId: 'artisanwrap', name: 'Beetroot & Walnut Slaw Pot', category: 'Side', priceGbp: 2.90, calories: 170, protein: 5, carbs: 14, fat: 11, fiber: 4, sugar: 8, sodium: 190, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Grated raw beetroot, carrot, white cabbage, and crushed walnuts in cider vinaigrette.' },
+        { id: 'm28', shopId: 'artisanwrap', name: 'Ginger & Lemon Kombucha 330ml', category: 'Drink', priceGbp: 2.95, calories: 45, protein: 0, carbs: 10, fat: 0, fiber: 0, sugar: 8, sodium: 15, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Small-batch fermented organic green tea with zesty lemon and fiery ginger.' },
+
+        // 7. Bean & Grain Café
+        { id: 'm29', shopId: 'beangrain', name: 'Smoked Mackerel & Horseradish Ryebread', category: 'Main', priceGbp: 7.45, calories: 495, protein: 32, carbs: 39, fat: 23, fiber: 8, sugar: 4, sodium: 710, dietaryTags: [], format: 'Dine-In', description: 'Omega-3 rich peppered mackerel pâté on dark Nordic rye with pickled cucumber and dill.' },
+        { id: 'm30', shopId: 'beangrain', name: 'Halloumi, Roasted Squash & Pesto Toastie', category: 'Main', priceGbp: 7.20, calories: 570, protein: 26, carbs: 54, fat: 27, fiber: 7, sugar: 6, sodium: 890, dietaryTags: ['Vegetarian'], format: 'Grab-and-Go', description: 'Grilled Cypriot halloumi, thyme-roasted butternut squash, and spinach pesto on wholegrain sourdough.' },
+        { id: 'm31', shopId: 'beangrain', name: 'Cacao & Peanut Protein Energy Balls (2pc)', category: 'Side', priceGbp: 2.40, calories: 210, protein: 11, carbs: 19, fat: 10, fiber: 4, sugar: 10, sodium: 65, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'No-refined-sugar date, roasted peanut, oat, and pea-protein bites rolled in raw cacao.' },
+        { id: 'm32', shopId: 'beangrain', name: 'Iced Oat Long Black', category: 'Drink', priceGbp: 3.10, calories: 40, protein: 1, carbs: 6, fat: 1, fiber: 1, sugar: 2, sodium: 30, dietaryTags: ['Vegan', 'Vegetarian', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Single-origin double espresso over ice with a splash of barista oat milk.' },
+
+        // 8. Levante Mezze Counter
+        { id: 'm33', shopId: 'levante', name: 'Chicken Shawarma & Tabbouleh Mezze Box', category: 'Main', priceGbp: 10.50, calories: 585, protein: 47, carbs: 42, fat: 24, fiber: 8, sugar: 6, sodium: 760, dietaryTags: ['Dairy-Free', 'Halal'], format: 'Dine-In', description: 'Warm spiced halal chicken shawarma, parsley bulgur tabbouleh, pickled turnip, and classic houmous.' },
+        { id: 'm34', shopId: 'levante', name: 'Chargrilled Halloumi & Mujadara Bowl', category: 'Main', priceGbp: 9.80, calories: 610, protein: 30, carbs: 58, fat: 28, fiber: 12, sugar: 7, sodium: 830, dietaryTags: ['Vegetarian', 'Gluten-Free', 'Halal'], format: 'Dine-In', description: 'Spiced green lentils and caramelised onions topped with grilled halloumi, pomegranate, and mint.' },
+        { id: 'm35', shopId: 'levante', name: 'Smoky Baba Ganoush & Crudités', category: 'Side', priceGbp: 3.50, calories: 160, protein: 4, carbs: 13, fat: 11, fiber: 5, sugar: 5, sodium: 290, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Flame-charred aubergine dip with tahini, lemon, and crunchy carrot & cucumber batons.' },
+        { id: 'm36', shopId: 'levante', name: 'Fresh Mint & Pomegranate Cooler', category: 'Drink', priceGbp: 2.85, calories: 70, protein: 0, carbs: 17, fat: 0, fiber: 0, sugar: 15, sodium: 20, dietaryTags: ['Vegan', 'Vegetarian', 'Gluten-Free', 'Dairy-Free', 'Halal'], format: 'Grab-and-Go', description: 'Sparkling water muddled with fresh mint leaves, lime, and pressed pomegranate juice.' }
+      ];
+
+      const DIETARY_OPTIONS = ['Vegan', 'Vegetarian', 'Halal', 'Gluten-Free', 'Dairy-Free'];
+      const NUTRI_OPTIONS = [
+        { id: 'highProtein', label: 'High Protein (≥30g)' },
+        { id: 'lowCarb', label: 'Low Carb (≤30g)' },
+        { id: 'highFiber', label: 'High Fiber (≥8g)' }
+      ];
+
+      /* ========================================================================
+         2. State & localStorage Persistence
+         ======================================================================== */
+      const DEFAULT_STATE = {
+        targets: { ...GOAL_PRESETS.balanced },
+        loggedItems: [],
+        tray: [],
+        favoriteMeals: [],
+        favoriteShops: [],
+        dietaryFilters: []
+      };
+
+      const UI = {
+        mode: 'smart',
+        selectedShopId: null,
+        sidebarTab: 'tray',
+        detailedOpen: false,
+        search: '',
+        sort: 'match',
+        maxWalk: 'any',
+        maxBudget: 'any',
+        format: 'All',
+        favOnly: false,
+        nutriFilters: []
+      };
+
+      let state = loadState();
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+          const parsed = JSON.parse(raw);
+          return {
+            targets: { ...DEFAULT_STATE.targets, ...(parsed.targets || {}) },
+            loggedItems: Array.isArray(parsed.loggedItems) ? parsed.loggedItems : [],
+            tray: Array.isArray(parsed.tray) ? parsed.tray : [],
+            favoriteMeals: Array.isArray(parsed.favoriteMeals) ? parsed.favoriteMeals : [],
+            favoriteShops: Array.isArray(parsed.favoriteShops) ? parsed.favoriteShops : [],
+            dietaryFilters: Array.isArray(parsed.dietaryFilters) ? parsed.dietaryFilters : []
+          };
+        } catch (err) {
+          return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignore storage quota / privacy mode errors gracefully
+        }
+      }
+
+      /* ========================================================================
+         3. Helpers & Smart Match Scoring Engine
+         ======================================================================== */
+      const shopMap = Object.fromEntries(SHOPS.map(s => [s.id, s]));
+      const itemMap = Object.fromEntries(MENU_ITEMS.map(m => [m.id, m]));
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatGbp(val) {
+        return '£' + Number(val || 0).toFixed(2);
+      }
+
+      function sumNutrition(list) {
+        return list.reduce((acc, it) => {
+          const q = it.qty || 1;
+          acc.calories += (it.calories || 0) * q;
+          acc.protein += (it.protein || 0) * q;
+          acc.carbs += (it.carbs || 0) * q;
+          acc.fat += (it.fat || 0) * q;
+          acc.fiber += (it.fiber || 0) * q;
+          acc.sugar += (it.sugar || 0) * q;
+          acc.sodium += (it.sodium || 0) * q;
+          acc.priceGbp += (it.priceGbp || 0) * q;
+          return acc;
+        }, { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0, priceGbp: 0 });
+      }
+
+      function getTotals() {
+        const logged = sumNutrition(state.loggedItems);
+        const trayExpanded = state.tray
+          .map(entry => {
+            const item = itemMap[entry.itemId];
+            return item ? { ...item, qty: entry.qty } : null;
+          })
+          .filter(Boolean);
+        const tray = sumNutrition(trayExpanded);
+        const combined = {
+          calories: logged.calories + tray.calories,
+          protein: logged.protein + tray.protein,
+          carbs: logged.carbs + tray.carbs,
+          fat: logged.fat + tray.fat,
+          fiber: logged.fiber + tray.fiber,
+          sugar: logged.sugar + tray.sugar,
+          sodium: logged.sodium + tray.sodium
+        };
+        const remaining = {
+          calories: state.targets.calories - logged.calories,
+          protein: state.targets.protein - logged.protein,
+          carbs: state.targets.carbs - logged.carbs,
+          fat: state.targets.fat - logged.fat,
+          fiber: state.targets.fiber - logged.fiber,
+          sugar: state.targets.sugar - logged.sugar,
+          sodium: state.targets.sodium - logged.sodium
+        };
+        return { logged, tray, trayExpanded, combined, remaining };
+      }
+
+      function computeSmartMatch(item, remaining) {
+        let score = 0;
+        const remCal = remaining.calories;
+        const remPro = remaining.protein;
+        const remFat = remaining.fat;
+        const remSug = remaining.sugar;
+        const remSod = remaining.sodium;
+
+        // Protein contribution (up to 45 pts)
+        if (remPro > 0) {
+          const idealPro = Math.min(remPro, Math.max(28, remPro * 0.45));
+          const proRatio = item.protein / idealPro;
+          score += proRatio <= 1.25
+            ? Math.min(45, proRatio * 45)
+            : Math.max(25, 45 - (proRatio - 1.25) * 14);
+        } else {
+          score += item.protein <= 15 ? 25 : 15;
+        }
+
+        // Calorie fit (up to 35 pts)
+        if (remCal <= 0) {
+          score -= Math.min(35, item.calories / 12);
+        } else {
+          const calRatio = item.calories / remCal;
+          if (calRatio <= 1.0) {
+            const idealMin = item.category === 'Main' ? 0.25 : 0.08;
+            const idealMax = remCal < 750 ? 0.98 : 0.65;
+            if (calRatio >= idealMin && calRatio <= idealMax) score += 35;
+            else if (calRatio < idealMin) score += 18 + (calRatio / idealMin) * 17;
+            else score += Math.max(18, 35 - (calRatio - idealMax) * 35);
+          } else {
+            score += Math.max(-25, 10 - (calRatio - 1.0) * 65);
+          }
+        }
+
+        // Guardrails & fiber bonus
+        score += Math.min(10, item.fiber * 1.1);
+        if (item.fat <= Math.max(0, remFat)) score += 4; else score -= 12;
+        if (item.sugar <= Math.max(0, remSug)) score += 3; else score -= 10;
+        if (item.sodium <= Math.max(0, remSod)) score += 3; else score -= 12;
+
+        const finalScore = Math.max(5, Math.min(99, Math.round(score)));
+        let reason = '';
+        let isWarn = false;
+
+        if (remCal <= 0 || item.calories > remCal) {
+          const over = Math.round(item.calories - Math.max(0, remCal));
+          reason = `Exceeds remaining calories by ${over} kcal`;
+          isWarn = true;
+        } else if (item.sodium > remSod && remSod > 0) {
+          reason = `Fits calories · Exceeds remaining sodium cap`;
+          isWarn = true;
+        } else if (remPro > 0 && item.protein >= 20) {
+          const pct = Math.min(100, Math.round((item.protein / remPro) * 100));
+          reason = `Fills ${pct}% of remaining protein · Within calorie limit`;
+        } else if (item.fiber >= 8) {
+          reason = `High fiber (${item.fiber}g) · Balanced for remaining budget`;
+        } else if (item.calories <= 220) {
+          reason = `Light ${item.category.toLowerCase()} add-on · Fits remaining targets`;
+        } else {
+          const cPct = Math.min(100, Math.round((item.calories / Math.max(1, remCal)) * 100));
+          reason = `Uses ${cPct}% of remaining kcal · Balanced macros`;
+        }
+
+        return { score: finalScore, reason, isWarn };
+      }
+
+      /* ========================================================================
+         4. Filtering & Sorting
+         ======================================================================== */
+      function getFilteredMeals(restrictShopId = null) {
+        const { remaining } = getTotals();
+        const q = UI.search.trim().toLowerCase();
+
+        const enriched = MENU_ITEMS.map(item => ({
+          ...item,
+          shop: shopMap[item.shopId],
+          match: computeSmartMatch(item, remaining)
+        }));
+
+        const filtered = enriched.filter(item => {
+          if (restrictShopId && item.shopId !== restrictShopId) return false;
+          if (q) {
+            const hay = `${item.name} ${item.description} ${item.shop.name} ${item.dietaryTags.join(' ')}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          if (UI.maxWalk !== 'any' && item.shop.walkMins > Number(UI.maxWalk)) return false;
+          if (UI.maxBudget !== 'any' && item.priceGbp > Number(UI.maxBudget)) return false;
+          if (UI.format !== 'All' && item.format !== UI.format) return false;
+          if (UI.favOnly && !state.favoriteMeals.includes(item.id) && !state.favoriteShops.includes(item.shopId)) return false;
+          for (const tag of state.dietaryFilters) {
+            if (!item.dietaryTags.includes(tag)) return false;
+          }
+          for (const nf of UI.nutriFilters) {
+            if (nf === 'highProtein' && item.protein < 30) return false;
+            if (nf === 'lowCarb' && item.carbs > 30) return false;
+            if (nf === 'highFiber' && item.fiber < 8) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (UI.sort === 'match') return b.match.score - a.match.score || a.shop.walkMins - b.shop.walkMins;
+          if (UI.sort === 'walk') return a.shop.walkMins - b.shop.walkMins || b.match.score - a.match.score;
+          if (UI.sort === 'price') return a.priceGbp - b.priceGbp || b.match.score - a.match.score;
+          if (UI.sort === 'protein') return b.protein - a.protein || b.match.score - a.match.score;
+          return 0;
+        });
+
+        return filtered;
+      }
+
+      function hasActiveFilters() {
+        return Boolean(
+          UI.search.trim() || UI.maxWalk !== 'any' || UI.maxBudget !== 'any' ||
+          UI.format !== 'All' || UI.favOnly || state.dietaryFilters.length > 0 || UI.nutriFilters.length > 0
+        );
+      }
+
+      /* ========================================================================
+         5. Rendering
+         ======================================================================== */
+      function renderAll() {
+        renderDashboard();
+        renderFilterChips();
+        renderContentArea();
+        renderSidebarsAndMobileBar();
+      }
+
+      function renderDashboard() {
+        const { logged, tray, combined } = getTotals();
+        const t = state.targets;
+
+        const primaryDefs = [
+          { key: 'calories', label: 'Calories', unit: 'kcal', color: '#4F46E5' },
+          { key: 'protein', label: 'Protein', unit: 'g', color: '#10B981' },
+          { key: 'carbs', label: 'Carbs', unit: 'g', color: '#F59E0B' },
+          { key: 'fat', label: 'Fat', unit: 'g', color: '#F43F5E' }
+        ];
+
+        document.getElementById('primaryMacroGrid').innerHTML = primaryDefs.map(m => {
+          const goal = Math.max(1, t[m.key]);
+          const logVal = Math.round(logged[m.key]);
+          const trayVal = Math.round(tray[m.key]);
+          const totalVal = Math.round(combined[m.key]);
+          const diff = goal - totalVal;
+          const isOver = diff < 0;
+          const logPct = Math.min(100, (logVal / goal) * 100);
+          const trayPct = Math.min(100 - logPct, (trayVal / goal) * 100);
+          const barColor = isOver ? '#DC2626' : m.color;
+
+          return `
+            <div class="p-3 rounded-xl border ${isOver ? 'bg-red-50 border-red-200' : 'bg-slate-50 border-slate-200'}">
+              <div class="flex justify-between items-baseline gap-1 mb-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">${m.label}</span>
+                <span class="text-[11px] text-slate-400 tabular-nums">Goal ${goal}${m.unit}</span>
+              </div>
+              <div class="text-lg font-extrabold tracking-tight tabular-nums mb-2 ${isOver ? 'text-[#DC2626]' : 'text-slate-900'}">
+                ${isOver ? `Over by ${Math.abs(diff)}` : `${diff}`}<span class="text-xs font-semibold ml-0.5 ${isOver ? 'text-[#DC2626]' : 'text-slate-500'}">${m.unit}${isOver ? '' : ' left'}</span>
+              </div>
+              <div class="h-2.5 bg-slate-200 rounded-full overflow-hidden flex" role="progressbar" aria-label="${m.label}" aria-valuenow="${totalVal}" aria-valuemin="0" aria-valuemax="${goal}">
+                <div class="h-full transition-all duration-300" style="width:${logPct}%;background:${barColor};"></div>
+                ${trayVal > 0 ? `<div class="h-full tray-striped transition-all duration-300" style="width:${trayPct}%;background-color:${barColor};"></div>` : ''}
+              </div>
+              <div class="flex justify-between mt-1.5 text-[11px] text-slate-500 tabular-nums">
+                <span>Logged: ${logVal}${m.unit}</span>
+                ${trayVal > 0 ? `<span class="font-bold text-[#0D9488]">+${trayVal}${m.unit} tray</span>` : `<span>${Math.round((totalVal / goal) * 100)}%</span>`}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const detailDefs = [
+          { key: 'fiber', label: 'Fiber (Target)', unit: 'g', color: '#0D9488', isCap: false },
+          { key: 'sugar', label: 'Sugar (Limit)', unit: 'g', color: '#8B5CF6', isCap: true },
+          { key: 'sodium', label: 'Sodium (Limit)', unit: 'mg', color: '#64748B', isCap: true }
+        ];
+
+        const detailEl = document.getElementById('detailedMetricsPanel');
+        detailEl.classList.toggle('hidden', !UI.detailedOpen);
+        detailEl.classList.toggle('grid', UI.detailedOpen);
+        detailEl.innerHTML = detailDefs.map(m => {
+          const goal = Math.max(1, t[m.key]);
+          const logVal = Math.round(logged[m.key]);
+          const trayVal = Math.round(tray[m.key]);
+          const totalVal = Math.round(combined[m.key]);
+          const isOver = m.isCap && totalVal > goal;
+          const logPct = Math.min(100, (logVal / goal) * 100);
+          const trayPct = Math.min(100 - logPct, (trayVal / goal) * 100);
+          const barColor = isOver ? '#DC2626' : m.color;
+
+          return `
+            <div class="p-2.5 rounded-lg border ${isOver ? 'bg-red-50 border-red-200' : 'bg-slate-50 border-slate-200'}">
+              <div class="flex justify-between text-xs font-semibold mb-1.5 tabular-nums">
+                <span class="text-slate-700">${m.label}</span>
+                <span class="${isOver ? 'text-[#DC2626]' : 'text-slate-600'}">${totalVal} / ${goal}${m.unit} ${isOver ? '<span class="ml-1 font-extrabold">OVER</span>' : ''}</span>
+              </div>
+              <div class="h-2 bg-slate-200 rounded-full overflow-hidden flex">
+                <div class="h-full transition-all duration-300" style="width:${logPct}%;background:${barColor};"></div>
+                ${trayVal > 0 ? `<div class="h-full tray-striped transition-all duration-300" style="width:${trayPct}%;background-color:${barColor};"></div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const spendToday = state.loggedItems.reduce((s, it) => s + (it.priceGbp || 0), 0);
+        document.getElementById('daySummaryPill').textContent = `${state.loggedItems.length} logged · ${formatGbp(spendToday)} spent today`;
+        document.getElementById('loggedCountInline').textContent = state.loggedItems.length;
+      }
+
+      function renderFilterChips() {
+        document.getElementById('dietFilterRow').innerHTML =
+          `<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Dietary</span>` +
+          DIETARY_OPTIONS.map(tag => {
+            const active = state.dietaryFilters.includes(tag);
+            return `<button type="button" data-diet-tag="${tag}" aria-pressed="${active}" class="px-2.5 py-1 rounded-full border text-xs font-semibold transition ${active ? 'bg-emerald-50 border-[#059669] text-emerald-800' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">${tag}</button>`;
+          }).join('');
+
+        document.getElementById('nutriFilterRow').innerHTML =
+          `<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Nutrition</span>` +
+          NUTRI_OPTIONS.map(opt => {
+            const active = UI.nutriFilters.includes(opt.id);
+            return `<button type="button" data-nutri-tag="${opt.id}" aria-pressed="${active}" class="px-2.5 py-1 rounded-full border text-xs font-semibold transition ${active ? 'bg-emerald-50 border-[#059669] text-emerald-800' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">${opt.label}</button>`;
+          }).join('');
+
+        const walkSel = document.getElementById('filterWalk');
+        const budgetSel = document.getElementById('filterBudget');
+        const formatSel = document.getElementById('filterFormat');
+        walkSel.value = UI.maxWalk;
+        budgetSel.value = UI.maxBudget;
+        formatSel.value = UI.format;
+
+        [ [walkSel, UI.maxWalk !== 'any'], [budgetSel, UI.maxBudget !== 'any'], [formatSel, UI.format !== 'All'] ].forEach(([el, active]) => {
+          el.classList.toggle('bg-emerald-50', active);
+          el.classList.toggle('border-[#059669]', active);
+          el.classList.toggle('text-emerald-800', active);
+        });
+
+        const favBtn = document.getElementById('filterFavOnly');
+        favBtn.setAttribute('aria-pressed', String(UI.favOnly));
+        favBtn.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition ${UI.favOnly ? 'bg-emerald-50 border-[#059669] text-emerald-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'}`;
+
+        const clearBtn = document.getElementById('clearSearchBtn');
+        clearBtn.classList.toggle('hidden', !UI.search);
+        clearBtn.classList.toggle('flex', Boolean(UI.search));
+        document.getElementById('resetFiltersTopBtn').classList.toggle('hidden', !hasActiveFilters());
+      }
+
+      function renderMealCard(item) {
+        const trayEntry = state.tray.find(t => t.itemId === item.id);
+        const qty = trayEntry ? trayEntry.qty : 0;
+        const isFav = state.favoriteMeals.includes(item.id);
+        const matchStyle = item.match.score >= 78
+          ? 'bg-emerald-100 text-emerald-800'
+          : (item.match.score >= 52 ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800');
+
+        return `
+          <article class="bg-white rounded-2xl border p-4 flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 hover:shadow-md ${qty > 0 ? 'border-[#059669] ring-1 ring-emerald-500/25' : 'border-slate-200'}">
+            <div>
+              <div class="flex justify-between items-start gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold tabular-nums ${matchStyle}">${item.match.score}% Match</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold uppercase tracking-wide">${item.category}</span>
+                </div>
+                <button type="button" data-fav-meal="${item.id}" aria-label="${isFav ? 'Remove from favorites' : 'Add to favorites'}" class="w-8 h-8 rounded-lg border flex items-center justify-center transition ${isFav ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700'}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.1"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                </button>
+              </div>
+
+              <h3 class="mt-2 font-extrabold text-[15px] text-slate-900 leading-snug">${escapeHtml(item.name)}</h3>
+              <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                <span class="font-semibold text-slate-700">${escapeHtml(item.shop.name)}</span>
+                <span>·</span>
+                <span class="tabular-nums">${item.shop.walkMins} min walk</span>
+                <span>·</span>
+                <span>${item.format}</span>
+              </div>
+
+              <p class="text-xs text-slate-600 mt-2 leading-relaxed">${escapeHtml(item.description)}</p>
+              <div class="mt-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border ${item.match.isWarn ? 'bg-red-50 border-red-200 text-[#DC2626]' : 'bg-teal-50 border-teal-200 text-teal-800'}">
+                ${escapeHtml(item.match.reason)}
+              </div>
+            </div>
+
+            <div>
+              <div class="grid grid-cols-4 gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 text-center tabular-nums">
+                <div><span class="block text-sm font-extrabold text-[#4F46E5]">${item.calories}</span><span class="block text-[10px] font-semibold uppercase text-slate-400">kcal</span></div>
+                <div><span class="block text-sm font-extrabold text-[#10B981]">${item.protein}g</span><span class="block text-[10px] font-semibold uppercase text-slate-400">Prot</span></div>
+                <div><span class="block text-sm font-extrabold text-[#F59E0B]">${item.carbs}g</span><span class="block text-[10px] font-semibold uppercase text-slate-400">Carb</span></div>
+                <div><span class="block text-sm font-extrabold text-[#F43F5E]">${item.fat}g</span><span class="block text-[10px] font-semibold uppercase text-slate-400">Fat</span></div>
+              </div>
+
+              <div class="flex flex-wrap gap-3 text-[11px] text-slate-500 mt-2 tabular-nums">
+                <span>Fiber ${item.fiber}g</span>
+                <span>Sugar ${item.sugar}g</span>
+                <span>Sodium ${item.sodium}mg</span>
+              </div>
+
+              ${item.dietaryTags.length ? `
+                <div class="flex flex-wrap gap-1 mt-2">
+                  ${item.dietaryTags.map(t => `<span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 text-[11px] font-semibold">${t}</span>`).join('')}
+                </div>
+              ` : ''}
+
+              <div class="flex items-center justify-between gap-2 mt-3 pt-3 border-t border-slate-100">
+                <span class="text-base font-extrabold text-slate-900 tabular-nums">${formatGbp(item.priceGbp)}</span>
+                ${qty === 0 ? `
+                  <button type="button" data-add-tray="${item.id}" class="px-3.5 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold transition">
+                    + Add to Tray
+                  </button>
+                ` : `
+                  <div class="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 rounded-lg p-0.5">
+                    <button type="button" data-dec-tray="${item.id}" aria-label="Decrease quantity" class="w-7 h-7 rounded-md bg-white hover:bg-[#059669] hover:text-white text-emerald-800 font-bold text-sm flex items-center justify-center transition">&minus;</button>
+                    <span class="min-w-[20px] text-center font-extrabold text-xs text-emerald-900 tabular-nums">${qty}</span>
+                    <button type="button" data-add-tray="${item.id}" aria-label="Increase quantity" class="w-7 h-7 rounded-md bg-white hover:bg-[#059669] hover:text-white text-emerald-800 font-bold text-sm flex items-center justify-center transition">+</button>
+                  </div>
+                `}
+              </div>
+            </div>
+          </article>
+        `;
+      }
+
+      function renderContentArea() {
+        const area = document.getElementById('contentArea');
+        const countEl = document.getElementById('resultsCountText');
+        const filterSummaryEl = document.getElementById('activeFilterSummary');
+
+        const activeCount = state.dietaryFilters.length + UI.nutriFilters.length +
+          (UI.maxWalk !== 'any' ? 1 : 0) + (UI.maxBudget !== 'any' ? 1 : 0) +
+          (UI.format !== 'All' ? 1 : 0) + (UI.favOnly ? 1 : 0);
+        filterSummaryEl.textContent = activeCount ? `${activeCount} filter${activeCount > 1 ? 's' : ''} active` : '';
+
+        if (UI.mode === 'smart') {
+          const meals = getFilteredMeals();
+          countEl.textContent = `Showing ${meals.length} of ${MENU_ITEMS.length} nearby lunch options`;
+          area.innerHTML = meals.length
+            ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">${meals.map(renderMealCard).join('')}</div>`
+            : renderEmptyState();
+          return;
+        }
+
+        // Nearby Shops Detail View
+        if (UI.selectedShopId) {
+          const shop = shopMap[UI.selectedShopId];
+          const shopMeals = getFilteredMeals(shop.id);
+          const isFavShop = state.favoriteShops.includes(shop.id);
+          countEl.textContent = `${shop.name} · ${shopMeals.length} matching item${shopMeals.length === 1 ? '' : 's'}`;
+
+          const headerHtml = `
+            <div class="bg-gradient-to-br from-white to-emerald-50/70 border border-slate-200 rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <button type="button" id="backToShopsBtn" class="mb-2 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">&larr; All Nearby Shops</button>
+                <h2 class="text-lg font-extrabold text-slate-900">${escapeHtml(shop.name)}</h2>
+                <div class="text-xs text-slate-600 mt-0.5 flex flex-wrap gap-1.5">
+                  <span>${escapeHtml(shop.cuisine)}</span> ·
+                  <span class="tabular-nums">${shop.walkMins} min walk (${escapeHtml(shop.address)})</span> ·
+                  <span>${shop.format === 'Both' ? 'Grab-and-Go & Dine-In' : shop.format}</span> ·
+                  <span>${shop.priceTier}</span>
+                </div>
+              </div>
+              <button type="button" data-fav-shop="${shop.id}" aria-label="Toggle favorite shop" class="w-9 h-9 rounded-lg border flex items-center justify-center transition ${isFavShop ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700'}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="${isFavShop ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.1"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              </button>
+            </div>
+          `;
+
+          if (!shopMeals.length) {
+            area.innerHTML = headerHtml + renderEmptyState();
+            return;
+          }
+
+          const groups = [
+            { key: 'Main', label: 'Mains' },
+            { key: 'Side', label: 'Sides & Snacks' },
+            { key: 'Drink', label: 'Drinks' }
+          ];
+
+          area.innerHTML = headerHtml + groups.map(g => {
+            const list = shopMeals.filter(m => m.category === g.key);
+            if (!list.length) return '';
+            return `
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mt-5 mb-2.5 flex items-center gap-2">
+                <span>${g.label} (${list.length})</span>
+                <span class="flex-1 h-px bg-slate-200"></span>
+              </h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">${list.map(renderMealCard).join('')}</div>
+            `;
+          }).join('');
+          return;
+        }
+
+        // Nearby Shops Grid View
+        const allFilteredMeals = getFilteredMeals();
+        const visibleShops = SHOPS.map(shop => {
+          const matching = allFilteredMeals.filter(m => m.shopId === shop.id);
+          const topScore = matching.length ? Math.max(...matching.map(m => m.match.score)) : 0;
+          return { ...shop, matchingCount: matching.length, topScore };
+        }).filter(s => {
+          if (UI.maxWalk !== 'any' && s.walkMins > Number(UI.maxWalk)) return false;
+          if (hasActiveFilters() && s.matchingCount === 0) return false;
+          return true;
+        });
+
+        visibleShops.sort((a, b) => UI.sort === 'walk' ? a.walkMins - b.walkMins : b.topScore - a.topScore || a.walkMins - b.walkMins);
+        countEl.textContent = `Showing ${visibleShops.length} nearby corporate-district shops`;
+
+        if (!visibleShops.length) {
+          area.innerHTML = renderEmptyState();
+          return;
+        }
+
+        area.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">${visibleShops.map(shop => {
+          const isFav = state.favoriteShops.includes(shop.id);
+          return `
+            <article data-open-shop="${shop.id}" tabindex="0" role="button" aria-label="Open ${escapeHtml(shop.name)} menu" class="bg-white border border-slate-200 hover:border-[#059669] hover:shadow-md rounded-2xl p-4 flex flex-col justify-between gap-3 cursor-pointer transition hover:-translate-y-0.5">
+              <div>
+                <div class="flex justify-between items-start gap-2">
+                  <div>
+                    <h3 class="font-extrabold text-base text-slate-900">${escapeHtml(shop.name)}</h3>
+                    <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(shop.cuisine)}</div>
+                  </div>
+                  <button type="button" data-fav-shop="${shop.id}" aria-label="Favorite ${escapeHtml(shop.name)}" class="w-8 h-8 rounded-lg border flex items-center justify-center transition ${isFav ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-white border-slate-200 text-slate-400 hover:text-slate-700'}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.1"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                  </button>
+                </div>
+                <div class="flex flex-wrap gap-1.5 mt-3 text-xs font-semibold text-slate-600">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 tabular-nums">${shop.walkMins} min walk</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100">${shop.format === 'Both' ? 'Grab-and-Go & Dine-In' : shop.format}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100">${shop.priceTier}</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs">
+                <span class="font-semibold text-slate-600">${shop.matchingCount} matching menu item${shop.matchingCount === 1 ? '' : 's'}</span>
+                <span class="font-bold text-[#059669]">View Menu &rarr;</span>
+              </div>
+            </article>
+          `;
+        }).join('')}</div>`;
+      }
+
+      function renderEmptyState() {
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center">
+            <svg class="mx-auto text-slate-400" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
+            <h3 class="mt-3 text-base font-extrabold text-slate-900">No meals match your current filters</h3>
+            <p class="mt-1 mb-4 text-xs text-slate-500">Try widening your walking time, budget, or dietary selections to see more nearby options.</p>
+            <button type="button" data-reset-all-filters class="px-4 py-2 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold">Reset Filters</button>
+          </div>
+        `;
+      }
+
+      function buildTrayMarkup() {
+        const { tray, trayExpanded } = getTotals();
+        if (!trayExpanded.length) {
+          return `
+            <div class="text-center py-8 px-3 text-slate-400">
+              <svg class="mx-auto" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              <p class="mt-2 text-xs text-slate-500 leading-relaxed">Your Lunch Tray is empty.<br/>Add a Main, Side, or Drink to preview how it fills your daily targets.</p>
+            </div>
+          `;
+        }
+
+        const uniqueShops = [...new Set(trayExpanded.map(it => shopMap[it.shopId].name))];
+        const maxWalk = Math.max(...trayExpanded.map(it => shopMap[it.shopId].walkMins));
+
+        return `
+          <div class="divide-y divide-slate-100">
+            ${trayExpanded.map(it => `
+              <div class="py-2.5 flex justify-between items-start gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-xs text-slate-900">${escapeHtml(it.name)}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">${escapeHtml(shopMap[it.shopId].name)} · ${it.calories * it.qty} kcal · ${it.protein * it.qty}g P</div>
+                </div>
+                <div class="flex flex-col items-end gap-1.5 shrink-0">
+                  <span class="font-extrabold text-xs text-slate-900 tabular-nums">${formatGbp(it.priceGbp * it.qty)}</span>
+                  <div class="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 rounded-md p-0.5">
+                    <button type="button" data-dec-tray="${it.id}" aria-label="Decrease" class="w-6 h-6 rounded bg-white hover:bg-[#059669] hover:text-white text-emerald-800 font-bold text-xs flex items-center justify-center">&minus;</button>
+                    <span class="min-w-[16px] text-center font-extrabold text-xs text-emerald-900 tabular-nums">${it.qty}</span>
+                    <button type="button" data-add-tray="${it.id}" aria-label="Increase" class="w-6 h-6 rounded bg-white hover:bg-[#059669] hover:text-white text-emerald-800 font-bold text-xs flex items-center justify-center">+</button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex justify-between items-center font-extrabold text-sm text-slate-900 mb-1.5 tabular-nums">
+              <span>Tray Total</span>
+              <span>${formatGbp(tray.priceGbp)}</span>
+            </div>
+            <div class="flex justify-between text-xs font-bold tabular-nums">
+              <span class="text-[#4F46E5]">${Math.round(tray.calories)} kcal</span>
+              <span class="text-[#10B981]">${Math.round(tray.protein)}g P</span>
+              <span class="text-[#F59E0B]">${Math.round(tray.carbs)}g C</span>
+              <span class="text-[#F43F5E]">${Math.round(tray.fat)}g F</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-2 pt-2 border-t border-dashed border-slate-200">
+              <strong class="text-slate-700">Pickup:</strong> ${escapeHtml(uniqueShops.join(', '))} (up to ${maxWalk} min walk)
+            </div>
+          </div>
+
+          <div class="flex gap-2 mt-3">
+            <button type="button" data-log-lunch class="flex-1 py-2.5 px-4 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-xs font-bold transition">Log Lunch</button>
+            <button type="button" data-clear-tray class="py-2.5 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition">Clear</button>
+          </div>
+        `;
+      }
+
+      function buildLogMarkup() {
+        if (!state.loggedItems.length) {
+          return `
+            <div class="text-center py-8 px-3 text-slate-400">
+              <svg class="mx-auto" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <p class="mt-2 text-xs text-slate-500 leading-relaxed">Nothing logged yet today.<br/>Use Quick Log for breakfast or add items from your Lunch Tray.</p>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="divide-y divide-slate-100">
+            ${state.loggedItems.map(entry => `
+              <div class="py-2.5 flex justify-between items-start gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-xs text-slate-900">${escapeHtml(entry.name)}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                    ${entry.time || ''} · ${entry.calories} kcal · ${entry.protein}g P · ${entry.carbs}g C · ${entry.fat}g F
+                    ${entry.priceGbp ? ` · ${formatGbp(entry.priceGbp)}` : ''}
+                  </div>
+                </div>
+                <button type="button" data-del-log="${entry.logId}" aria-label="Delete logged item" class="w-7 h-7 rounded-lg border border-red-200 text-[#DC2626] hover:bg-red-50 flex items-center justify-center shrink-0">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                </button>
+              </div>
+            `).join('')}
+          </div>
+          <div class="mt-3 flex justify-end">
+            <button type="button" data-reset-day class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-[#DC2626] hover:bg-red-50">Reset Entire Day</button>
+          </div>
+        `;
+      }
+
+      function renderSidebarsAndMobileBar() {
+        const { tray } = getTotals();
+        const trayQtyTotal = state.tray.reduce((s, t) => s + t.qty, 0);
+        const logCount = state.loggedItems.length;
+
+        document.getElementById('sideTrayCount').textContent = trayQtyTotal;
+        document.getElementById('sideLogCount').textContent = logCount;
+        document.getElementById('sheetTrayCount').textContent = trayQtyTotal;
+        document.getElementById('sheetLogCount').textContent = logCount;
+
+        const isTray = UI.sidebarTab === 'tray';
+        [ ['sideTabTray', 'sideTabLog'], ['sheetTabTray', 'sheetTabLog'] ].forEach(([tId, lId]) => {
+          const tEl = document.getElementById(tId);
+          const lEl = document.getElementById(lId);
+          tEl.className = `py-3 px-2 text-xs font-bold border-b-2 inline-flex items-center justify-center gap-1.5 transition ${isTray ? 'border-[#059669] bg-white text-[#059669]' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
+          lEl.className = `py-3 px-2 text-xs font-bold border-b-2 inline-flex items-center justify-center gap-1.5 transition ${!isTray ? 'border-[#059669] bg-white text-[#059669]' : 'border-transparent text-slate-500 hover:text-slate-800'}`;
+        });
+
+        const bodyHtml = isTray ? buildTrayMarkup() : buildLogMarkup();
+        document.getElementById('desktopSidebarBody').innerHTML = bodyHtml;
+        document.getElementById('mobileSheetBody').innerHTML = bodyHtml;
+
+        document.getElementById('mobTrayCount').textContent = trayQtyTotal;
+        document.getElementById('mobTrayPrice').textContent = formatGbp(tray.priceGbp);
+        document.getElementById('mobTrayMacros').textContent = trayQtyTotal > 0
+          ? `${Math.round(tray.calories)} kcal · ${Math.round(tray.protein)}g P · ${Math.round(tray.carbs)}g C · ${Math.round(tray.fat)}g F`
+          : 'Tap to view tray or logged meals';
+      }
+
+      function renderQuickLogPresets() {
+        document.getElementById('quickPresetBar').innerHTML = BREAKFAST_PRESETS.map(p =>
+          `<button type="button" data-quick-preset="${p.id}" class="px-2.5 py-1 rounded-full border border-teal-200 bg-white hover:bg-[#059669] hover:border-[#059669] hover:text-white text-teal-800 text-xs font-semibold transition">+ ${escapeHtml(p.name)}</button>`
+        ).join('');
+
+        document.getElementById('modalPresetList').innerHTML = BREAKFAST_PRESETS.map(p => `
+          <div class="flex justify-between items-center gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50">
+            <div>
+              <div class="font-bold text-xs text-slate-900">${escapeHtml(p.name)}</div>
+              <div class="text-[11px] text-slate-500 tabular-nums">${p.calories} kcal · ${p.protein}g P · ${p.carbs}g C · ${p.fat}g F</div>
+            </div>
+            <button type="button" data-quick-preset="${p.id}" class="px-2.5 py-1.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-bold shrink-0">+ Log</button>
+          </div>
+        `).join('');
+      }
+
+      /* ========================================================================
+         6. Mutations & User Actions
+         ======================================================================== */
+      function addToTray(itemId) {
+        const existing = state.tray.find(t => t.itemId === itemId);
+        if (existing) existing.qty += 1;
+        else state.tray.push({ itemId, qty: 1 });
+        saveState();
+        renderAll();
+        showToast(`Added ${itemMap[itemId].name} to tray`, 'info');
+      }
+
+      function decrementTray(itemId) {
+        const idx = state.tray.findIndex(t => t.itemId === itemId);
+        if (idx === -1) return;
+        state.tray[idx].qty -= 1;
+        if (state.tray[idx].qty <= 0) state.tray.splice(idx, 1);
+        saveState();
+        renderAll();
+      }
+
+      function clearTray() {
+        state.tray = [];
+        saveState();
+        renderAll();
+        showToast('Lunch Tray cleared', 'info');
+      }
+
+      function logLunchFromTray() {
+        const { trayExpanded, tray } = getTotals();
+        if (!trayExpanded.length) return;
+        const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+
+        trayExpanded.forEach(it => {
+          state.loggedItems.unshift({
+            logId: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            name: it.qty > 1 ? `${it.name} (×${it.qty})` : it.name,
+            calories: Math.round(it.calories * it.qty),
+            protein: Math.round(it.protein * it.qty),
+            carbs: Math.round(it.carbs * it.qty),
+            fat: Math.round(it.fat * it.qty),
+            fiber: Math.round(it.fiber * it.qty),
+            sugar: Math.round(it.sugar * it.qty),
+            sodium: Math.round(it.sodium * it.qty),
+            priceGbp: Number((it.priceGbp * it.qty).toFixed(2)),
+            time: nowStr
+          });
+        });
+
+        state.tray = [];
+        saveState();
+        closeModal('traySheetModal');
+        renderAll();
+        showToast(`Lunch logged! ${Math.round(tray.calories)} kcal · ${formatGbp(tray.priceGbp)}`, 'success');
+      }
+
+      function logItemDirectly(itemObj) {
+        const nowStr = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        state.loggedItems.unshift({
+          logId: 'log_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          name: itemObj.name,
+          calories: Number(itemObj.calories) || 0,
+          protein: Number(itemObj.protein) || 0,
+          carbs: Number(itemObj.carbs) || 0,
+          fat: Number(itemObj.fat) || 0,
+          fiber: Number(itemObj.fiber) || 0,
+          sugar: Number(itemObj.sugar) || 0,
+          sodium: Number(itemObj.sodium) || 0,
+          priceGbp: Number(itemObj.priceGbp) || 0,
+          time: nowStr
+        });
+        saveState();
+        renderAll();
+        showToast(`Logged: ${itemObj.name}`, 'success');
+      }
+
+      function deleteLoggedItem(logId) {
+        state.loggedItems = state.loggedItems.filter(it => it.logId !== logId);
+        saveState();
+        renderAll();
+        showToast("Removed item from Today's Log", 'info');
+      }
+
+      function requestResetDay() {
+        if (!state.loggedItems.length && !state.tray.length) {
+          showToast('Day is already clear', 'info');
+          return;
+        }
+        openModal('resetConfirmModal');
+      }
+
+      function executeResetDay() {
+        state.loggedItems = [];
+        state.tray = [];
+        saveState();
+        closeModal('resetConfirmModal');
+        closeModal('traySheetModal');
+        renderAll();
+        showToast('Day reset — ready for a fresh start', 'info');
+      }
+
+      function resetAllFilters() {
+        UI.search = '';
+        UI.maxWalk = 'any';
+        UI.maxBudget = 'any';
+        UI.format = 'All';
+        UI.favOnly = false;
+        UI.nutriFilters = [];
+        state.dietaryFilters = [];
+        document.getElementById('searchInput').value = '';
+        saveState();
+        renderAll();
+      }
+
+      /* ========================================================================
+         7. Modals & Toasts
+         ======================================================================== */
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      function closeAllModals() {
+        ['goalsModal', 'quickLogModal', 'traySheetModal', 'resetConfirmModal'].forEach(closeModal);
+      }
+
+      function populateGoalsForm(targets) {
+        document.getElementById('goalCalories').value = targets.calories;
+        document.getElementById('goalProtein').value = targets.protein;
+        document.getElementById('goalCarbs').value = targets.carbs;
+        document.getElementById('goalFat').value = targets.fat;
+        document.getElementById('goalFiber').value = targets.fiber;
+        document.getElementById('goalSugar').value = targets.sugar;
+        document.getElementById('goalSodium').value = targets.sodium;
+      }
+
+      function showToast(msg, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = `animate-toast bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold border-l-4 ${type === 'success' ? 'border-[#10B981]' : 'border-[#4F46E5]'}`;
+        toast.textContent = msg;
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 200ms ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2500);
+      }
+
+      /* ========================================================================
+         8. Event Listeners
+         ======================================================================== */
+      document.getElementById('openGoalsBtn').addEventListener('click', () => {
+        populateGoalsForm(state.targets);
+        openModal('goalsModal');
+      });
+
+      document.getElementById('openQuickLogBtn').addEventListener('click', () => openModal('quickLogModal'));
+      document.getElementById('manualEntryTrigger').addEventListener('click', () => {
+        openModal('quickLogModal');
+        setTimeout(() => document.getElementById('manName').focus(), 40);
+      });
+
+      document.getElementById('toggleDetailedBtn').addEventListener('click', () => {
+        UI.detailedOpen = !UI.detailedOpen;
+        document.getElementById('toggleDetailedBtn').setAttribute('aria-expanded', String(UI.detailedOpen));
+        document.getElementById('detailedChevron').style.transform = UI.detailedOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        renderDashboard();
+      });
+
+      document.getElementById('resetDayBtn').addEventListener('click', requestResetDay);
+      document.getElementById('confirmResetDayBtn').addEventListener('click', executeResetDay);
+
+      document.getElementById('mobileLogBtn').addEventListener('click', () => {
+        UI.sidebarTab = 'log';
+        renderSidebarsAndMobileBar();
+        openModal('traySheetModal');
+      });
+
+      ['openMobileTrayBtn', 'mobOpenSheetBtn'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          UI.sidebarTab = 'tray';
+          renderSidebarsAndMobileBar();
+          openModal('traySheetModal');
+        });
+      });
+
+      ['sideTabTray', 'sheetTabTray'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          UI.sidebarTab = 'tray';
+          renderSidebarsAndMobileBar();
+        });
+      });
+      ['sideTabLog', 'sheetTabLog'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => {
+          UI.sidebarTab = 'log';
+          renderSidebarsAndMobileBar();
+        });
+      });
+
+      document.getElementById('tabSmartMatch').addEventListener('click', () => {
+        UI.mode = 'smart';
+        UI.selectedShopId = null;
+        document.getElementById('tabSmartMatch').className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-[#059669] shadow-xs transition';
+        document.getElementById('tabNearbyShops').className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+        renderContentArea();
+      });
+
+      document.getElementById('tabNearbyShops').addEventListener('click', () => {
+        UI.mode = 'shops';
+        document.getElementById('tabNearbyShops').className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-[#059669] shadow-xs transition';
+        document.getElementById('tabSmartMatch').className = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition';
+        renderContentArea();
+      });
+
+      document.getElementById('searchInput').addEventListener('input', e => {
+        UI.search = e.target.value;
+        renderFilterChips();
+        renderContentArea();
+      });
+
+      document.getElementById('clearSearchBtn').addEventListener('click', () => {
+        UI.search = '';
+        document.getElementById('searchInput').value = '';
+        renderFilterChips();
+        renderContentArea();
+      });
+
+      document.getElementById('sortSelect').addEventListener('change', e => { UI.sort = e.target.value; renderContentArea(); });
+      document.getElementById('filterWalk').addEventListener('change', e => { UI.maxWalk = e.target.value; renderFilterChips(); renderContentArea(); });
+      document.getElementById('filterBudget').addEventListener('change', e => { UI.maxBudget = e.target.value; renderFilterChips(); renderContentArea(); });
+      document.getElementById('filterFormat').addEventListener('change', e => { UI.format = e.target.value; renderFilterChips(); renderContentArea(); });
+      document.getElementById('filterFavOnly').addEventListener('click', () => { UI.favOnly = !UI.favOnly; renderFilterChips(); renderContentArea(); });
+      document.getElementById('resetFiltersTopBtn').addEventListener('click', resetAllFilters);
+
+      document.getElementById('goalsForm').addEventListener('submit', e => {
+        e.preventDefault();
+        state.targets = {
+          calories: Number(document.getElementById('goalCalories').value) || 2000,
+          protein: Number(document.getElementById('goalProtein').value) || 120,
+          carbs: Number(document.getElementById('goalCarbs').value) || 220,
+          fat: Number(document.getElementById('goalFat').value) || 65,
+          fiber: Number(document.getElementById('goalFiber').value) || 30,
+          sugar: Number(document.getElementById('goalSugar').value) || 45,
+          sodium: Number(document.getElementById('goalSodium').value) || 2300
+        };
+        saveState();
+        closeModal('goalsModal');
+        renderAll();
+        showToast('Daily nutrition goals updated', 'success');
+      });
+
+      document.getElementById('manualLogForm').addEventListener('submit', e => {
+        e.preventDefault();
+        const name = document.getElementById('manName').value.trim();
+        if (!name) return;
+        logItemDirectly({
+          name,
+          calories: document.getElementById('manCal').value,
+          protein: document.getElementById('manPro').value,
+          carbs: document.getElementById('manCarb').value,
+          fat: document.getElementById('manFat').value,
+          fiber: document.getElementById('manFib').value || 0,
+          sugar: document.getElementById('manSug').value || 0,
+          sodium: document.getElementById('manSod').value || 0
+        });
+        e.target.reset();
+        closeModal('quickLogModal');
+      });
+
+      // Delegated Click Handler
+      document.addEventListener('click', e => {
+        const target = e.target;
+
+        const closeBtn = target.closest('[data-close-modal]');
+        if (closeBtn) { closeModal(closeBtn.getAttribute('data-close-modal')); return; }
+
+        if (target.getAttribute('role') === 'dialog') { closeModal(target.id); return; }
+
+        const goalPresetBtn = target.closest('[data-goal-preset]');
+        if (goalPresetBtn) {
+          const key = goalPresetBtn.getAttribute('data-goal-preset');
+          if (GOAL_PRESETS[key]) populateGoalsForm(GOAL_PRESETS[key]);
+          return;
+        }
+
+        const quickPreset = target.closest('[data-quick-preset]');
+        if (quickPreset) {
+          const preset = BREAKFAST_PRESETS.find(p => p.id === quickPreset.getAttribute('data-quick-preset'));
+          if (preset) logItemDirectly(preset);
+          return;
+        }
+
+        const dietBtn = target.closest('[data-diet-tag]');
+        if (dietBtn) {
+          const tag = dietBtn.getAttribute('data-diet-tag');
+          const idx = state.dietaryFilters.indexOf(tag);
+          if (idx === -1) state.dietaryFilters.push(tag);
+          else state.dietaryFilters.splice(idx, 1);
+          saveState();
+          renderFilterChips();
+          renderContentArea();
+          return;
+        }
+
+        const nutriBtn = target.closest('[data-nutri-tag]');
+        if (nutriBtn) {
+          const tag = nutriBtn.getAttribute('data-nutri-tag');
+          const idx = UI.nutriFilters.indexOf(tag);
+          if (idx === -1) UI.nutriFilters.push(tag);
+          else UI.nutriFilters.splice(idx, 1);
+          renderFilterChips();
+          renderContentArea();
+          return;
+        }
+
+        if (target.closest('[data-reset-all-filters]')) { resetAllFilters(); return; }
+
+        const favMealBtn = target.closest('[data-fav-meal]');
+        if (favMealBtn) {
+          e.stopPropagation();
+          const id = favMealBtn.getAttribute('data-fav-meal');
+          const idx = state.favoriteMeals.indexOf(id);
+          if (idx === -1) { state.favoriteMeals.push(id); showToast('Saved to Favorites', 'info'); }
+          else state.favoriteMeals.splice(idx, 1);
+          saveState();
+          renderContentArea();
+          return;
+        }
+
+        const favShopBtn = target.closest('[data-fav-shop]');
+        if (favShopBtn) {
+          e.stopPropagation();
+          const id = favShopBtn.getAttribute('data-fav-shop');
+          const idx = state.favoriteShops.indexOf(id);
+          if (idx === -1) { state.favoriteShops.push(id); showToast(`${shopMap[id].name} added to Favorites`, 'info'); }
+          else state.favoriteShops.splice(idx, 1);
+          saveState();
+          renderContentArea();
+          return;
+        }
+
+        const openShopCard = target.closest('[data-open-shop]');
+        if (openShopCard) {
+          UI.selectedShopId = openShopCard.getAttribute('data-open-shop');
+          renderContentArea();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
+        if (target.closest('#backToShopsBtn')) { UI.selectedShopId = null; renderContentArea(); return; }
+
+        const addBtn = target.closest('[data-add-tray]');
+        if (addBtn) { addToTray(addBtn.getAttribute('data-add-tray')); return; }
+
+        const decBtn = target.closest('[data-dec-tray]');
+        if (decBtn) { decrementTray(decBtn.getAttribute('data-dec-tray')); return; }
+
+        if (target.closest('[data-log-lunch]')) { logLunchFromTray(); return; }
+        if (target.closest('[data-clear-tray]')) { clearTray(); return; }
+
+        const delLogBtn = target.closest('[data-del-log]');
+        if (delLogBtn) { deleteLoggedItem(delLogBtn.getAttribute('data-del-log')); return; }
+
+        if (target.closest('[data-reset-day]')) { requestResetDay(); return; }
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') closeAllModals();
+        if (e.key === 'Enter' && document.activeElement && document.activeElement.closest('[data-open-shop]')) {
+          UI.selectedShopId = document.activeElement.closest('[data-open-shop]').getAttribute('data-open-shop');
+          renderContentArea();
+        }
+      });
+
+      // Boot
+      renderQuickLogPresets();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
